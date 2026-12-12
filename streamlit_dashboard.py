@@ -833,13 +833,12 @@ elif page == PAGES[3]:
 
     with tab2:
         compare = pd.DataFrame({
-            "Parameter":   ["h1 (Hidden Layer 1)", "h2 (Hidden Layer 2)", "Learning Rate", "Alpha (L2, fixed)"],
-            "Baseline MLP": [64, 32, 0.001, 0.0001],
+            "Parameter":   ["h1 (Hidden Layer 1)", "h2 (Hidden Layer 2)", "Learning Rate"],
+            "Baseline MLP": [64, 32, 0.001],
             "PSO Optimal": [
                 pso_params.get("h1", "—"),
                 pso_params.get("h2", "—"),
                 f"{pso_params.get('lr', 0):.5f}",
-                "0.0001 (not tuned)",
             ],
         })
         st.table(compare)
@@ -849,9 +848,7 @@ elif page == PAGES[3]:
             <b>Ruang Pencarian PSO (3-D):</b><br>
             &bull; <b>h1</b>: neuron hidden layer 1 → [32, 128]<br>
             &bull; <b>h2</b>: neuron hidden layer 2 → [16, 96]<br>
-            &bull; <b>lr</b>: learning rate → [0.0005, 0.01]<br>
-            <br><b>Alpha (L2)</b> adalah regularisasi pada MLP. Nilainya tetap di default 0.0001 pada eksperimen ini;
-            PSO hanya mencari h1, h2, dan learning rate.
+            &bull; <b>lr</b>: learning rate → [0.0005, 0.01]
             </div>
             """,
             unsafe_allow_html=True,
