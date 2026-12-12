@@ -462,9 +462,40 @@ elif page == PAGES[1]:
             st.metric("Smallest class", counts.index[-1])
             st.caption(f"{int(counts.iloc[-1]):,} samples · {shares.iloc[-1]:.1f}% of dataset")
             st.metric("Largest-to-smallest ratio", f"{counts.iloc[0] / counts.iloc[-1]:.1f}×")
-            distribution = pd.DataFrame({"Samples": counts, "Share": shares.map(lambda value: f"{value:.1f}%")})
-            st.dataframe(distribution, use_container_width=True, height=270)
             st.caption("The class distribution is imbalanced, so the model pipeline uses stratified splits and macro F1.")
+
+        st.markdown("---")
+        st.markdown("#### STATISTIK DESKRIPTIF DISTRIBUSI 7 KELAS DEFECT")
+        class_counts = y_label.value_counts().reindex(TARGET_CLASSES, fill_value=0)
+        class_percentages = class_counts.div(len(y_label)).mul(100)
+        distribution = pd.DataFrame({
+            "Kelas Defect": class_counts.index,
+            "Jumlah Data": class_counts.to_numpy(dtype=int),
+            "Persentase (%)": class_percentages.to_numpy(),
+        })
+        distribution = pd.concat(
+            [
+                distribution,
+                pd.DataFrame([{
+                    "Kelas Defect": "TOTAL",
+                    "Jumlah Data": int(class_counts.sum()),
+                    "Persentase (%)": float(class_percentages.sum()),
+                }]),
+            ],
+            ignore_index=True,
+        )
+        st.dataframe(
+            distribution.style.format({
+                "Jumlah Data": "{:,.0f}",
+                "Persentase (%)": "{:.2f}",
+            }),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.caption(
+            f"Total Data: {int(class_counts.sum()):,} · "
+            f"Total Persentase: {class_percentages.sum():.2f}%"
+        )
 
     with tab2:
         st.subheader("How numeric features move together")
