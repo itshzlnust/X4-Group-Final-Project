@@ -62,6 +62,50 @@ st.markdown(
         border: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
     }
+    .eda-hero {
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 88% 18%, rgba(96, 165, 250, 0.32), transparent 28%),
+            linear-gradient(128deg, #10243e 0%, #174a75 55%, #256da2 100%);
+        border: 1px solid rgba(191, 219, 254, 0.24);
+        border-radius: 18px;
+        padding: 1.45rem 1.75rem;
+        margin: 0.15rem 0 1.1rem;
+        box-shadow: 0 12px 30px rgba(15, 43, 70, 0.2);
+    }
+    .eda-hero:after {
+        content: "";
+        position: absolute;
+        width: 210px;
+        height: 210px;
+        right: -70px;
+        top: -105px;
+        border: 1px solid rgba(219, 234, 254, 0.25);
+        border-radius: 50%;
+        box-shadow: 0 0 0 24px rgba(219, 234, 254, 0.035),
+                    0 0 0 48px rgba(219, 234, 254, 0.025);
+    }
+    .eda-hero-kicker {
+        color: #bfdbfe;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin-bottom: 0.3rem;
+    }
+    .eda-hero h1 {
+        color: #f8fafc !important;
+        font-size: clamp(1.55rem, 3vw, 2.2rem);
+        line-height: 1.15;
+        margin: 0;
+    }
+    .eda-hero p {
+        color: #dbeafe;
+        font-size: 0.98rem;
+        margin: 0.55rem 0 0;
+        max-width: 760px;
+    }
     .info-box {
         background-color: var(--secondary-background-color, rgba(44, 82, 130, 0.15));
         border: 1px solid rgba(70, 130, 180, 0.35);
@@ -343,7 +387,6 @@ if page == PAGES[0]:
 # PAGE 2 – EDA
 # ===========================================================================
 elif page == PAGES[1]:
-    st.header("📊 Eksplorasi Data (EDA)")
     try:
         df = load_raw_data()
     except FileNotFoundError:
@@ -353,58 +396,241 @@ elif page == PAGES[1]:
     y_label = df[TARGET_CLASSES].idxmax(axis=1)
     X_raw   = df[ALL_FEATURES]
 
-    tab1, tab2, tab3, tab4 = st.tabs(["Distribusi Kelas", "Heatmap Korelasi", "Box Plots", "Statistik"])
+    st.markdown(
+        """
+        <div class="eda-hero">
+            <div class="eda-hero-kicker">Steel surface intelligence · Data lab</div>
+            <h1>📊 Explore the defect landscape</h1>
+            <p>See how the seven defect classes are distributed, compare feature patterns,
+               and inspect the descriptive statistics behind the hybrid AI pipeline.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    missing_values = int(X_raw.isna().sum().sum())
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("🔎 Samples", f"{len(df):,}")
+    metric_cols[1].metric("🧩 Input features", f"{len(ALL_FEATURES)}")
+    metric_cols[2].metric("🏷️ Defect classes", f"{len(TARGET_CLASSES)}")
+    metric_cols[3].metric("🧼 Missing feature values", f"{missing_values:,}")
+
+    st.markdown(" ")
+    tab1, tab2, tab3, tab4 = st.tabs(
+        ["⚖️ Class balance", "🧭 Correlation map", "📦 Feature profiles", "📈 Descriptive stats"]
+    )
 
     with tab1:
-        st.subheader("Distribusi 7 Kelas Cacat Baja")
-        counts = y_label.value_counts().sort_index()
-        fig, ax = plt.subplots(figsize=(10, 5))
-        bars = ax.bar(counts.index, counts.values,
-                      color=sns.color_palette("Blues_d", len(counts)), edgecolor="white")
-        for bar in bars:
-            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 4,
-                    str(int(bar.get_height())), ha="center", va="bottom", fontsize=10)
-        ax.set_xlabel("Kelas Cacat", fontsize=12); ax.set_ylabel("Jumlah Sampel", fontsize=12)
-        ax.set_title("Distribusi Kelas Cacat Permukaan Baja", fontsize=14, fontweight="bold")
-        ax.set_facecolor("#F8FAFC"); ax.tick_params(axis="x", rotation=12)
-        plt.tight_layout(); st.pyplot(fig); plt.close(fig)
+        st.subheader("A quick read on class balance")
+        counts = y_label.value_counts().sort_values(ascending=False)
+        shares = counts / counts.sum() * 100
+        chart_col, summary_col = st.columns([1.75, 1])
+
+        with chart_col:
+            fig, ax = plt.subplots(figsize=(10, 5.4))
+            colors = sns.color_palette("mako", len(counts))
+            bars = ax.barh(counts.index, counts.values, color=colors, height=0.68)
+            ax.invert_yaxis()
+            ax.set_xlim(0, counts.max() * 1.24)
+            ax.set_xlabel("Number of samples", labelpad=10)
+            ax.set_ylabel("")
+            ax.set_title("Defect samples by class", loc="left", fontsize=14, fontweight="bold", pad=14)
+            ax.xaxis.grid(True, color="#DCE5EE", linewidth=0.8)
+            ax.set_axisbelow(True)
+            for bar, cls in zip(bars, counts.index):
+                ax.text(
+                    bar.get_width() + counts.max() * 0.018,
+                    bar.get_y() + bar.get_height() / 2,
+                    f"{int(counts[cls]):,}  ·  {shares[cls]:.1f}%",
+                    va="center", fontsize=9, color="#334155", fontweight="semibold",
+                )
+            ax.set_facecolor("#F7FAFC")
+            fig.patch.set_facecolor("white")
+            for spine in ("top", "right", "left"):
+                ax.spines[spine].set_visible(False)
+            ax.spines["bottom"].set_color("#CBD5E1")
+            ax.tick_params(axis="y", length=0, labelsize=10, pad=8)
+            ax.tick_params(axis="x", colors="#64748B")
+            plt.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+
+        with summary_col:
+            st.markdown("#### Class snapshot")
+            st.metric("Largest class", counts.index[0])
+            st.caption(f"{int(counts.iloc[0]):,} samples · {shares.iloc[0]:.1f}% of dataset")
+            st.metric("Smallest class", counts.index[-1])
+            st.caption(f"{int(counts.iloc[-1]):,} samples · {shares.iloc[-1]:.1f}% of dataset")
+            st.metric("Largest-to-smallest ratio", f"{counts.iloc[0] / counts.iloc[-1]:.1f}×")
+            distribution = pd.DataFrame({"Samples": counts, "Share": shares.map(lambda value: f"{value:.1f}%")})
+            st.dataframe(distribution, use_container_width=True, height=270)
+            st.caption("The class distribution is imbalanced, so the model pipeline uses stratified splits and macro F1.")
 
     with tab2:
-        st.subheader("Heatmap Korelasi Fitur")
-        n_cols = st.slider("Jumlah fitur pertama yang ditampilkan:", 10, 27, 14)
+        st.subheader("How numeric features move together")
+        st.caption("Strong positive and negative correlations can reveal redundant signals in the steel measurements.")
+        n_cols = st.slider("Features included in the correlation view", 10, 27, 14)
         corr = X_raw.iloc[:, :n_cols].corr()
         mask = np.triu(np.ones_like(corr, dtype=bool))
-        fig, ax = plt.subplots(figsize=(12, 9))
-        sns.heatmap(corr, mask=mask, cmap="coolwarm", center=0, linewidths=0.3,
+        fig, ax = plt.subplots(figsize=(12, 8.5))
+        sns.heatmap(corr, mask=mask, cmap="vlag", center=0, linewidths=0.45,
                     annot=(n_cols <= 14), fmt=".2f", ax=ax, cbar_kws={"shrink": 0.8},
                     annot_kws={"size": 7})
-        ax.set_title(f"Korelasi {n_cols} Fitur Pertama", fontsize=13, fontweight="bold")
-        plt.tight_layout(); st.pyplot(fig); plt.close(fig)
+        ax.set_title(f"Correlation matrix · first {n_cols} features", loc="left", fontsize=14, fontweight="bold", pad=14)
+        ax.tick_params(axis="x", rotation=35, labelsize=8)
+        ax.tick_params(axis="y", labelsize=8)
+        plt.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
     with tab3:
-        st.subheader("Box Plots Fitur per Kelas")
-        feat_sel = st.selectbox("Pilih fitur:", ALL_FEATURES, index=ALL_FEATURES.index("LogOfAreas"))
+        st.subheader("Compare a feature across all seven defects")
+        st.caption("The box shows the middle 50% of observations; the center line marks each class median.")
+        feat_sel = st.selectbox("Choose a feature", ALL_FEATURES, index=ALL_FEATURES.index("LogOfAreas"))
         df_plot  = df[[feat_sel]].copy()
         df_plot["Kelas"] = y_label.values
         fig, ax  = plt.subplots(figsize=(12, 5))
         grouped  = {cls: df_plot[df_plot["Kelas"] == cls][feat_sel].dropna().values
                     for cls in TARGET_CLASSES}
         try:
-            ax.boxplot(list(grouped.values()), tick_labels=list(grouped.keys()), patch_artist=True,
-                       boxprops=dict(facecolor="#B0C4DE", color="#2C4A6E"),
-                       medianprops=dict(color="#E74C3C", linewidth=2))
+            box = ax.boxplot(list(grouped.values()), tick_labels=list(grouped.keys()), patch_artist=True,
+                             medianprops=dict(color="#0F172A", linewidth=2))
         except TypeError:
-            ax.boxplot(list(grouped.values()), labels=list(grouped.keys()), patch_artist=True,
-                       boxprops=dict(facecolor="#B0C4DE", color="#2C4A6E"),
-                       medianprops=dict(color="#E74C3C", linewidth=2))
-        ax.set_xlabel("Kelas Cacat"); ax.set_ylabel(feat_sel)
-        ax.set_title(f"Distribusi {feat_sel} per Kelas", fontsize=13, fontweight="bold")
-        ax.set_facecolor("#F8FAFC"); ax.tick_params(axis="x", rotation=12)
-        plt.tight_layout(); st.pyplot(fig); plt.close(fig)
+            box = ax.boxplot(list(grouped.values()), labels=list(grouped.keys()), patch_artist=True,
+                             medianprops=dict(color="#0F172A", linewidth=2))
+        for patch, color in zip(box["boxes"], sns.color_palette("husl", len(TARGET_CLASSES))):
+            patch.set_facecolor(color)
+            patch.set_alpha(0.82)
+            patch.set_edgecolor("#334155")
+        ax.set_xlabel("Defect class", labelpad=10)
+        ax.set_ylabel(feat_sel)
+        ax.set_title(f"{feat_sel} distribution by class", loc="left", fontsize=14, fontweight="bold", pad=14)
+        ax.yaxis.grid(True, color="#DCE5EE", linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.set_facecolor("#F7FAFC")
+        for spine in ("top", "right"):
+            ax.spines[spine].set_visible(False)
+        ax.tick_params(axis="x", rotation=12, length=0, pad=8)
+        plt.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
     with tab4:
-        st.subheader("Statistik Deskriptif")
-        st.dataframe(X_raw.describe().T.style.format("{:.4f}"), use_container_width=True)
+        st.subheader("Descriptive statistics from notebook cell 2")
+        st.caption("Counts and feature summaries use the same dataset and class labels as `revisi.ipynb`.")
+
+        overall_left, overall_right = st.columns([1.45, 1])
+        with overall_left:
+            st.markdown("#### Overall feature summary · first five features")
+            st.dataframe(
+                X_raw.describe().iloc[:, :5].style.format("{:.4f}"),
+                use_container_width=True,
+            )
+        with overall_right:
+            st.markdown("#### Dataset shape and class counts")
+            st.code(
+                f"Feature matrix (X) : {X_raw.shape}\n"
+                f"Missing values     : {missing_values}\n"
+                f"Number of classes  : {y_label.nunique()}\n\n"
+                f"Class distribution:\n{y_label.value_counts().to_string()}",
+                language="text",
+            )
+
+        with st.expander("View overall statistics for all 27 features"):
+            st.dataframe(X_raw.describe().T.style.format("{:.4f}"), use_container_width=True)
+
+        st.markdown("---")
+        st.markdown("#### Per-class feature statistics · all 27 features")
+        st.caption("Each row reports count, mean, sample standard deviation, minimum, median, and maximum.")
+
+        class_feature_stats = []
+        for defect_class in TARGET_CLASSES:
+            class_features = X_raw.loc[y_label.eq(defect_class), ALL_FEATURES]
+            class_summary = (
+                class_features
+                .agg(["count", "mean", "std", "min", "median", "max"])
+                .T
+                .rename_axis("Feature")
+                .reset_index()
+            )
+            class_summary.insert(0, "Defect_Class", defect_class)
+            class_feature_stats.append(class_summary)
+        class_feature_stats = pd.concat(class_feature_stats, ignore_index=True)
+        class_feature_stats["count"] = class_feature_stats["count"].astype(int)
+        class_feature_stats = class_feature_stats.rename(columns={
+            "Defect_Class": "Defect Class", "count": "Count", "mean": "Mean",
+            "std": "Std", "min": "Min", "median": "Median", "max": "Max",
+        })
+
+        chart_feature = st.selectbox(
+            "Choose a feature to compare across classes",
+            ALL_FEATURES,
+            index=ALL_FEATURES.index("Pixels_Areas"),
+            key="eda_stats_chart_feature",
+        )
+        selected_stats = (
+            class_feature_stats[class_feature_stats["Feature"] == chart_feature]
+            .set_index("Defect Class")
+            .reindex(TARGET_CLASSES)
+        )
+        class_colors = dict(zip(TARGET_CLASSES, sns.color_palette("husl", len(TARGET_CLASSES))))
+        mean_col, std_col = st.columns(2)
+        for container, metric_name, title in [
+            (mean_col, "Mean", "Average value by defect class"),
+            (std_col, "Std", "Standard deviation by defect class"),
+        ]:
+            with container:
+                fig, ax = plt.subplots(figsize=(8, 4.3))
+                plot_stats = selected_stats.sort_values(metric_name, ascending=True)
+                colors = [class_colors[label] for label in plot_stats.index]
+                bars = ax.barh(plot_stats.index, plot_stats[metric_name], color=colors, height=0.68)
+                ax.set_title(title, loc="left", fontsize=12, fontweight="bold", pad=12)
+                ax.set_xlabel(metric_name)
+                ax.xaxis.grid(True, color="#DCE5EE", linewidth=0.8)
+                ax.set_axisbelow(True)
+                ax.set_facecolor("#F7FAFC")
+                for spine in ("top", "right", "left"):
+                    ax.spines[spine].set_visible(False)
+                ax.tick_params(axis="y", length=0)
+                min_value = float(plot_stats[metric_name].min())
+                max_value = float(plot_stats[metric_name].max())
+                span = max(max_value - min_value, abs(min_value), abs(max_value), 1e-9)
+                ax.set_xlim(min(0.0, min_value) - span * 0.2, max(0.0, max_value) + span * 0.3)
+                for bar, value in zip(bars, plot_stats[metric_name]):
+                    label_x = bar.get_width() + span * 0.025 if value >= 0 else bar.get_width() - span * 0.025
+                    ax.text(
+                        label_x,
+                        bar.get_y() + bar.get_height() / 2,
+                        f"{value:,.3g}", va="center", fontsize=8, color="#334155",
+                        ha="left" if value >= 0 else "right",
+                    )
+                plt.tight_layout()
+                st.pyplot(fig, use_container_width=True)
+                plt.close(fig)
+
+        filter_class_col, filter_feature_col = st.columns(2)
+        with filter_class_col:
+            class_filter = st.selectbox(
+                "Filter table by class", ["All classes", *TARGET_CLASSES], key="eda_stats_class_filter"
+            )
+        with filter_feature_col:
+            feature_filter = st.selectbox(
+                "Filter table by feature", ["All features", *ALL_FEATURES], key="eda_stats_feature_filter"
+            )
+        table_view = class_feature_stats
+        if class_filter != "All classes":
+            table_view = table_view[table_view["Defect Class"] == class_filter]
+        if feature_filter != "All features":
+            table_view = table_view[table_view["Feature"] == feature_filter]
+        table_format = {
+            "Count": "{:,.0f}", "Mean": "{:,.4f}", "Std": "{:,.4f}",
+            "Min": "{:,.4f}", "Median": "{:,.4f}", "Max": "{:,.4f}",
+        }
+        st.dataframe(
+            table_view.style.format(table_format).background_gradient(cmap="Blues", subset=["Std"]),
+            use_container_width=True,
+            height=520,
+        )
 
 
 # ===========================================================================
