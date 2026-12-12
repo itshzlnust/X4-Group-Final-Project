@@ -1,7 +1,7 @@
 """
 streamlit_dashboard.py
 ======================
-Multi-page Streamlit dashboard for Kelompok X4 – Steel Fault Detection.
+Multi-page Streamlit dashboard for Group X4 – Steel Fault Detection.
 
 Requirements:
     pip install streamlit scikit-learn pandas numpy matplotlib seaborn joblib
@@ -42,7 +42,7 @@ warnings.filterwarnings("ignore")
 
 # Page config – MUST be first Streamlit call
 st.set_page_config(
-    page_title="Steel Fault AI – Kelompok X4",
+    page_title="Steel Fault AI – Group X4",
     page_icon="🔩",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -213,14 +213,14 @@ FEAT_CFG: Dict[str, Dict] = {
 # Data + artifact loaders (cached)
 # ---------------------------------------------------------------------------
 
-@st.cache_resource(show_spinner="Memuat model dan artefak …")
+@st.cache_resource(show_spinner="Loading models and artifacts…")
 def load_artifacts() -> Optional[Dict[str, Any]]:
     if not os.path.exists(ARTIFACT_FILE):
         return None
     return joblib.load(ARTIFACT_FILE)
 
 
-@st.cache_data(show_spinner="Memuat dataset dari file lokal …")
+@st.cache_data(show_spinner="Loading the local dataset…")
 def load_raw_data() -> pd.DataFrame:
     all_col_names = ALL_FEATURES + TARGET_CLASSES
     df = pd.read_csv(DATA_DIR / "Faults.NNA", sep=r"\s+", header=None, names=all_col_names)
@@ -317,34 +317,34 @@ def build_fuzzy_test_results(artifact_data: Dict[str, Any]) -> pd.DataFrame:
 # Sidebar navigation
 # ---------------------------------------------------------------------------
 PAGES = [
-    "🏠  Beranda",
-    "📊  Eksplorasi Data",
+    "🏠  Home",
+    "📊  Data Exploration",
     "🧬  Genetic Algorithm",
     "🌊  Particle Swarm Optimization",
     "🤖  Model Comparison",
-    "🔍  Sistem Fuzzy",
-    "🔮  Prediksi Real-Time",
+    "🔍  Fuzzy System",
+    "🔮  Real-Time Prediction",
 ]
 
 with st.sidebar:
     st.markdown("## 🔩 Steel Fault AI")
-    st.markdown("**Kelompok X4** | TE2514031")
+    st.markdown("**Group X4** | TE2514031")
     st.markdown("Institut Teknologi Kalimantan")
     st.markdown("---")
-    page = st.radio("Navigasi Halaman", PAGES, label_visibility="collapsed")
+    page = st.radio("Page Navigation", PAGES, label_visibility="collapsed")
     st.markdown("---")
-    st.caption("Dosen: Happy Aprillia, S.ST., M.T., M.Eng., Ph.D.")
-    st.caption("© Semester Gasal 2026/2027")
+    st.caption("Instructor: Happy Aprillia, S.ST., M.T., M.Eng., Ph.D.")
+    st.caption("© Fall Semester 2026/2027")
 
 artifacts = load_artifacts()
 
 def _require_artifacts() -> bool:
     if artifacts is None:
         st.warning(
-            "⚠️ **Artefak pipeline belum tersedia.**\n\n"
-            "Jalankan pipeline terlebih dahulu:\n"
+            "⚠️ **Pipeline artifacts are not available.**\n\n"
+            "Run the pipeline first:\n"
             "```bash\npython kelompok_x4_hybrid_pipeline.py\n```\n"
-            "atau jalankan semua cell di notebook **FIXED** hingga Cell 13.",
+            "or run every cell in the **FIXED** notebook through Cell 13.",
             icon="⚠️",
         )
         return False
@@ -352,7 +352,7 @@ def _require_artifacts() -> bool:
 
 
 # ===========================================================================
-# PAGE 1 – BERANDA
+# PAGE 1 – HOME
 # ===========================================================================
 if page == PAGES[0]:
     st.markdown(
@@ -369,53 +369,53 @@ if page == PAGES[0]:
 
     col1, col2 = st.columns([2, 1])
     with col1:
-        st.subheader("👥 Informasi Tim")
+        st.subheader("👥 Team Information")
         st.table(pd.DataFrame({
-            "": ["Kelompok", "Mata Kuliah", "Dosen", "Dataset", "Jumlah Fitur", "Kelas Target"],
+            "": ["Group", "Course", "Instructor", "Dataset", "Number of Features", "Target Classes"],
             "Detail": [
-                "X4 (Kelas X)",
-                "Kecerdasan Buatan (TE2514031)",
+                "X4 (Class X)",
+                "Artificial Intelligence (TE2514031)",
                 "Happy Aprillia, S.ST., M.T., M.Eng., Ph.D.",
-                "Steel Plates Faults – UCI ID 198 (1,941 sampel)",
+                "Steel Plates Faults – UCI ID 198 (1,941 samples)",
                 "27 (14 Integer + 13 Continuous)",
-                "7 jenis cacat permukaan baja",
+                "7 steel surface defect classes",
             ],
         }).set_index(""))
 
-        st.subheader("🏗️ Arsitektur Hybrid Pipeline")
+        st.subheader("🏗️ Hybrid Pipeline Architecture")
         st.markdown(
             """
             <div class="info-box">
-                <div style="font-weight: 700; margin-bottom: 0.75rem; font-size: 1.05rem; color: #60A5FA;">Alur Pipeline:</div>
-                <div style="margin-bottom: 0.25rem;">📥 <b>Input</b>: 1,941 sampel × 27 fitur | 7 kelas cacat</div>
+                <div style="font-weight: 700; margin-bottom: 0.75rem; font-size: 1.05rem; color: #60A5FA;">Pipeline Workflow:</div>
+                <div style="margin-bottom: 0.25rem;">📥 <b>Input</b>: 1,941 samples × 27 features | 7 defect classes</div>
                 <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓</div>
-                <div style="margin-bottom: 0.25rem;">🧬 <b>Genetic Algorithm (GA)</b> – Seleksi fitur (binary chromosome, 3 independent runs)</div>
-                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Subset 14 fitur terpilih</i></div>
-                <div style="margin-bottom: 0.25rem;">🌊 <b>Particle Swarm Optimization (PSO)</b> – Tuning hyperparameter MLP (h1, h2, lr, α)</div>
-                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Hyperparameter optimal</i></div>
-                <div style="margin-bottom: 0.25rem;">🤖 <b>Neural Networks (MLP & 1D-CNN)</b> – 6 varian model (A/B/C/D MLP + E/F 1D-CNN PyTorch)</div>
-                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Probabilitas kelas</i></div>
+                <div style="margin-bottom: 0.25rem;">🧬 <b>Genetic Algorithm (GA)</b> – Feature selection (binary chromosome, 3 independent runs)</div>
+                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Selected 14-feature subset</i></div>
+                <div style="margin-bottom: 0.25rem;">🌊 <b>Particle Swarm Optimization (PSO)</b> – MLP hyperparameter tuning (h1, h2, learning rate)</div>
+                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Optimized hyperparameters</i></div>
+                <div style="margin-bottom: 0.25rem;">🤖 <b>Neural Networks (MLP & 1D-CNN)</b> – 6 model variants (A/B/C/D MLP + E/F PyTorch 1D-CNN)</div>
+                <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓ <i>Class probabilities</i></div>
                 <div style="margin-bottom: 0.25rem;">🔍 <b>Fuzzy Inference System</b> – Risk Score & Inspection Priority</div>
                 <div style="opacity: 0.6; padding-left: 1.5rem; margin-bottom: 0.25rem;">↓</div>
-                <div>📊 <b>Streamlit Dashboard</b> – Visualisasi & Prediksi Real-Time</div>
+                <div>📊 <b>Streamlit Dashboard</b> – Visualization & real-time prediction</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
     with col2:
-        st.subheader("📋 Info Dataset")
-        st.metric("Total Sampel", "1,941")
-        st.metric("Fitur Input",  "27")
-        st.metric("Kelas Target", "7")
-        st.metric("Test Split",   "20%  (388 sampel)")
-        st.markdown("**7 Kelas Cacat Baja:**")
+        st.subheader("📋 Dataset Overview")
+        st.metric("Total Samples", "1,941")
+        st.metric("Input Features",  "27")
+        st.metric("Target Classes", "7")
+        st.metric("Test Split",   "20% (388 samples)")
+        st.markdown("**7 Steel Defect Classes:**")
         for cls in TARGET_CLASSES:
             st.markdown(f"• `{cls}`")
 
     if artifacts:
         st.markdown("---")
-        st.success("✅ Artefak pipeline berhasil dimuat. Eksplorasi halaman lainnya di sidebar!")
+        st.success("✅ Pipeline artifacts loaded. Explore the other pages from the sidebar.")
         cm_df = artifacts.get("comparison_df")
         if cm_df is not None:
             best_model = cm_df["F1-Score (Macro)"].idxmax() if "F1-Score (Macro)" in cm_df.columns \
@@ -428,7 +428,7 @@ if page == PAGES[0]:
             sel = artifacts.get("ga_selected_features", [])
             c4.metric("GA Features",   f"{len(sel)}/27")
     else:
-        st.info("ℹ️  Jalankan pipeline atau notebook untuk melatih model dan mengisi dashboard.")
+        st.info("ℹ️ Run the pipeline or notebook to train the models and populate the dashboard.")
 
 
 # ===========================================================================
@@ -438,7 +438,7 @@ elif page == PAGES[1]:
     try:
         df = load_raw_data()
     except FileNotFoundError:
-        st.error(f"File dataset tidak ditemukan di folder `{DATA_DIR}/`. Pastikan `Faults.NNA` tersedia.")
+        st.error(f"Dataset file not found in `{DATA_DIR}/`. Make sure `Faults.NNA` is available.")
         st.stop()
 
     y_label = df[TARGET_CLASSES].idxmax(axis=1)
@@ -513,36 +513,36 @@ elif page == PAGES[1]:
             st.caption("The class distribution is imbalanced, so the model pipeline uses stratified splits and macro F1.")
 
         st.markdown("---")
-        st.markdown("#### STATISTIK DESKRIPTIF DISTRIBUSI 7 KELAS DEFECT")
+        st.markdown("#### DESCRIPTIVE STATISTICS FOR THE 7 DEFECT CLASSES")
         class_counts = y_label.value_counts().reindex(TARGET_CLASSES, fill_value=0)
         class_percentages = class_counts.div(len(y_label)).mul(100)
         distribution = pd.DataFrame({
-            "Kelas Defect": class_counts.index,
-            "Jumlah Data": class_counts.to_numpy(dtype=int),
-            "Persentase (%)": class_percentages.to_numpy(),
+            "Defect Class": class_counts.index,
+            "Sample Count": class_counts.to_numpy(dtype=int),
+            "Percentage (%)": class_percentages.to_numpy(),
         })
         distribution = pd.concat(
             [
                 distribution,
                 pd.DataFrame([{
-                    "Kelas Defect": "TOTAL",
-                    "Jumlah Data": int(class_counts.sum()),
-                    "Persentase (%)": float(class_percentages.sum()),
+                    "Defect Class": "TOTAL",
+                    "Sample Count": int(class_counts.sum()),
+                    "Percentage (%)": float(class_percentages.sum()),
                 }]),
             ],
             ignore_index=True,
         )
         st.dataframe(
             distribution.style.format({
-                "Jumlah Data": "{:,.0f}",
-                "Persentase (%)": "{:.2f}",
+                "Sample Count": "{:,.0f}",
+                "Percentage (%)": "{:.2f}",
             }),
             use_container_width=True,
             hide_index=True,
         )
         st.caption(
-            f"Total Data: {int(class_counts.sum()):,} · "
-            f"Total Persentase: {class_percentages.sum():.2f}%"
+            f"Total samples: {int(class_counts.sum()):,} · "
+            f"Total percentage: {class_percentages.sum():.2f}%"
         )
 
     with tab2:
@@ -567,9 +567,9 @@ elif page == PAGES[1]:
         st.caption("The box shows the middle 50% of observations; the center line marks each class median.")
         feat_sel = st.selectbox("Choose a feature", ALL_FEATURES, index=ALL_FEATURES.index("LogOfAreas"))
         df_plot  = df[[feat_sel]].copy()
-        df_plot["Kelas"] = y_label.values
+        df_plot["Defect Class"] = y_label.values
         fig, ax  = plt.subplots(figsize=(12, 5))
-        grouped  = {cls: df_plot[df_plot["Kelas"] == cls][feat_sel].dropna().values
+        grouped  = {cls: df_plot[df_plot["Defect Class"] == cls][feat_sel].dropna().values
                     for cls in TARGET_CLASSES}
         try:
             box = ax.boxplot(list(grouped.values()), tick_labels=list(grouped.keys()), patch_artist=True,
@@ -716,7 +716,7 @@ elif page == PAGES[1]:
 # PAGE 3 – GENETIC ALGORITHM
 # ===========================================================================
 elif page == PAGES[2]:
-    st.header("🧬 Genetic Algorithm – Seleksi Fitur")
+    st.header("🧬 Genetic Algorithm – Feature Selection")
     if not _require_artifacts(): st.stop()
 
     ga_all   = artifacts.get("ga_all_results", [])
@@ -725,12 +725,12 @@ elif page == PAGES[2]:
     ga_freq  = artifacts.get("ga_feature_freq", {})
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Fitur Asli",      "27")
-    c2.metric("Fitur Terpilih",  len(sel_feat))
-    c3.metric("Reduksi Dimensi", f"{(1 - len(sel_feat)/27)*100:.1f}%")
+    c1.metric("Original Features", "27")
+    c2.metric("Selected Features", len(sel_feat))
+    c3.metric("Dimensionality Reduction", f"{(1 - len(sel_feat)/27)*100:.1f}%")
     c4.metric("GA Runs",         len(ga_all))
 
-    tab1, tab2, tab3 = st.tabs(["Convergence Curves", "Fitur Terpilih", "Statistik Runs"])
+    tab1, tab2, tab3 = st.tabs(["Convergence Curves", "Selected Features", "Run Statistics"])
 
     with tab1:
         palette = ["#4682B4", "#E74C3C", "#2ECC71"]
@@ -744,7 +744,7 @@ elif page == PAGES[2]:
                 axes[0].plot(range(1, len(crv)+1), crv,
                              label=f"Run {r} (fitness={fitness:.4f})",
                              color=palette[(r-1) % 3], linewidth=2, marker="o", markersize=4)
-        axes[0].set_xlabel("Generasi"); axes[0].set_ylabel("Best fitness (F1-Macro − penalty)")
+        axes[0].set_xlabel("Generation"); axes[0].set_ylabel("Best fitness (F1-Macro − penalty)")
         axes[0].set_title("GA Convergence – 3 Independent Runs", fontweight="bold")
         axes[0].legend(); axes[0].grid(True, linestyle="--", alpha=0.5)
         axes[0].set_facecolor("#F8FAFC")
@@ -753,7 +753,7 @@ elif page == PAGES[2]:
             axes[1].plot(range(1, len(ga_curve)+1), ga_curve,
                          color="#2C4A6E", linewidth=2.5, marker="o", markersize=4)
             axes[1].fill_between(range(1, len(ga_curve)+1), ga_curve, alpha=0.15, color="#4682B4")
-        axes[1].set_xlabel("Generasi"); axes[1].set_ylabel("Best Fitness")
+        axes[1].set_xlabel("Generation"); axes[1].set_ylabel("Best Fitness")
         axes[1].set_title("Best Run – Convergence Detail", fontweight="bold")
         axes[1].grid(True, linestyle="--", alpha=0.5); axes[1].set_facecolor("#F8FAFC")
         plt.tight_layout(); st.pyplot(fig); plt.close(fig)
@@ -761,10 +761,10 @@ elif page == PAGES[2]:
     with tab2:
         col_a, col_b = st.columns([1, 1])
         with col_a:
-            st.subheader("Fitur Terpilih GA")
+            st.subheader("Features Selected by GA")
             st.dataframe(pd.DataFrame({
-                "Fitur": sel_feat,
-                "Frekuensi (3 runs)": [round(ga_freq.get(f, 0), 3) for f in sel_feat],
+                "Feature": sel_feat,
+                "Selection Frequency (3 runs)": [round(ga_freq.get(f, 0), 3) for f in sel_feat],
             }), use_container_width=True, height=400)
         with col_b:
             if ga_freq:
@@ -774,8 +774,8 @@ elif page == PAGES[2]:
                 vals   = [f[1] for f in sorted_freq]
                 colors = ["#4682B4" if n in sel_feat else "#B0C4DE" for n in names]
                 ax.barh(names[::-1], vals[::-1], color=colors[::-1], edgecolor="white")
-                ax.set_xlabel("Frekuensi (0–1)")
-                ax.set_title("Top-15 Frekuensi Seleksi Fitur", fontweight="bold")
+                ax.set_xlabel("Frequency (0–1)")
+                ax.set_title("Top 15 Feature Selection Frequencies", fontweight="bold")
                 ax.axvline(0.5, color="#E74C3C", linestyle="--", linewidth=1.5, label="Threshold 0.5")
                 ax.legend(); ax.set_facecolor("#F8FAFC")
                 plt.tight_layout(); st.pyplot(fig); plt.close(fig)
@@ -790,7 +790,7 @@ elif page == PAGES[2]:
                 "Run": d.get("run", i + 1),
                 "Best F1-Macro": round(f1_values[i], 4),
                 "Fitness": round(float(d.get("fitness", d.get("best_fitness", 0.0))), 4),
-                "Jumlah Fitur": d.get("n_features", "—"),
+                "Feature Count": d.get("n_features", "—"),
             } for i, d in enumerate(ga_all)]
             st.dataframe(pd.DataFrame(stats), use_container_width=True)
             col_m, col_s = st.columns(2)
@@ -823,13 +823,13 @@ elif page == PAGES[3]:
             ax.plot(range(1, len(pso_curve)+1), pso_curve,
                     color="#2C4A6E", linewidth=2.5, marker="s", markersize=5)
             ax.fill_between(range(1, len(pso_curve)+1), pso_curve, alpha=0.12, color="#4682B4")
-            ax.set_xlabel("Iterasi PSO", fontsize=12)
+            ax.set_xlabel("PSO Iteration", fontsize=12)
             ax.set_ylabel("Global Best F1-Macro (CV)", fontsize=12)
             ax.set_title("PSO Convergence – MLP Hyperparameter Search", fontsize=13, fontweight="bold")
             ax.grid(True, linestyle="--", alpha=0.5); ax.set_facecolor("#F8FAFC")
             plt.tight_layout(); st.pyplot(fig); plt.close(fig)
         else:
-            st.info("Data konvergensi PSO tidak tersedia.")
+            st.info("PSO convergence data is not available.")
 
     with tab2:
         compare = pd.DataFrame({
@@ -845,9 +845,9 @@ elif page == PAGES[3]:
         st.markdown(
             """
             <div class="info-box">
-            <b>Ruang Pencarian PSO (3-D):</b><br>
-            &bull; <b>h1</b>: neuron hidden layer 1 → [32, 128]<br>
-            &bull; <b>h2</b>: neuron hidden layer 2 → [16, 96]<br>
+            <b>PSO Search Space (3D):</b><br>
+            &bull; <b>h1</b>: hidden layer 1 neurons → [32, 128]<br>
+            &bull; <b>h2</b>: hidden layer 2 neurons → [16, 96]<br>
             &bull; <b>lr</b>: learning rate → [0.0005, 0.01]
             </div>
             """,
@@ -859,7 +859,7 @@ elif page == PAGES[3]:
 # PAGE 5 – MODEL COMPARISON
 # ===========================================================================
 elif page == PAGES[4]:
-    st.header("🤖 Perbandingan Model")
+    st.header("🤖 Model Comparison")
     if not _require_artifacts(): st.stop()
 
     comp_df   = artifacts.get("comparison_df")
@@ -867,10 +867,10 @@ elif page == PAGES[4]:
     cr_d      = artifacts.get("classification_report", "")
     cls_names = artifacts.get("class_names", TARGET_CLASSES)
 
-    tab1, tab2, tab3 = st.tabs(["Tabel & Bar Chart", "Confusion Matrix", "Classification Report"])
+    tab1, tab2, tab3 = st.tabs(["Table & Bar Chart", "Confusion Matrix", "Classification Report"])
 
     with tab1:
-        st.subheader("Metrik Semua Model")
+        st.subheader("Metrics for All Models")
         try:
             st.dataframe(
                 comp_df.style.highlight_max(axis=0, color="#C8E6C9").format("{:.4f}"),
@@ -880,7 +880,7 @@ elif page == PAGES[4]:
             st.dataframe(comp_df, use_container_width=True)
 
         st.markdown("---")
-        st.subheader("Perbandingan F1-Score (Macro)")
+        st.subheader("Macro F1-Score Comparison")
         f1_col = "F1-Score (Macro)" if "F1-Score (Macro)" in comp_df.columns else comp_df.columns[3]
         f1_vals = comp_df[f1_col].values
         mod_labels = comp_df.index.tolist()
@@ -894,17 +894,17 @@ elif page == PAGES[4]:
             ax.text(bar.get_x() + bar.get_width()/2, v + 0.005,
                     f"{v:.4f}", ha="center", va="bottom", fontsize=11, fontweight="bold")
         ax.set_ylim(0, 1.05); ax.set_ylabel("F1-Score (Macro)")
-        ax.set_title("Perbandingan F1-Macro per Model (MLP & 1D-CNN)", fontsize=13, fontweight="bold")
+        ax.set_title("Macro F1 Comparison by Model (MLP & 1D-CNN)", fontsize=13, fontweight="bold")
         ax.grid(axis="y", linestyle="--", alpha=0.5); ax.set_facecolor("#F8FAFC")
         plt.tight_layout(); st.pyplot(fig); plt.close(fig)
         st.markdown(
-            """<div class="info-box"><b>Keterangan:</b><br>
-            &bull; <b>Model A</b>: Baseline MLP, semua 27 fitur<br>
-            &bull; <b>Model B</b>: GA feature selection + MLP default<br>
-            &bull; <b>Model C</b>: PSO hyperparameter tuning + MLP (semua fitur)<br>
-            &bull; <b>Model D</b>: GA + PSO + MLP (Full Hybrid MLP) ✅<br>
-            &bull; <b>Model E</b>: 1D-CNN (PyTorch Conv1D), semua 27 fitur<br>
-            &bull; <b>Model F</b>: GA + 1D-CNN (Hybrid 1D-CNN) 🚀</div>""",
+            """<div class="info-box"><b>Model Guide:</b><br>
+            &bull; <b>Model A</b>: Baseline MLP with all 27 features<br>
+            &bull; <b>Model B</b>: GA feature selection + default MLP<br>
+            &bull; <b>Model C</b>: PSO hyperparameter tuning + MLP (all features)<br>
+            &bull; <b>Model D</b>: GA + PSO + MLP (full hybrid MLP) ✅<br>
+            &bull; <b>Model E</b>: PyTorch 1D-CNN with all 27 features<br>
+            &bull; <b>Model F</b>: GA + 1D-CNN (hybrid 1D-CNN) 🚀</div>""",
             unsafe_allow_html=True,
         )
 
@@ -912,7 +912,7 @@ elif page == PAGES[4]:
         cm_d = artifacts.get("confusion_matrix")
         cm_f = artifacts.get("confusion_matrix_cnn")
         cm_options = ["Model D (GA + PSO + MLP)", "Model F (GA + 1D-CNN)"] if cm_f is not None else ["Model D (GA + PSO + MLP)"]
-        cm_choice = st.radio("Pilih Confusion Matrix Model:", cm_options, horizontal=True)
+        cm_choice = st.radio("Select a model confusion matrix:", cm_options, horizontal=True)
         cm_to_show = cm_f if "1D-CNN" in cm_choice and cm_f is not None else cm_d
         title_cm = "Confusion Matrix – Model F (GA + 1D-CNN)" if "1D-CNN" in cm_choice else "Confusion Matrix – Model D (GA + PSO + MLP)"
         if cm_to_show is not None:
@@ -926,7 +926,7 @@ elif page == PAGES[4]:
             ax.tick_params(axis="x", rotation=15); ax.tick_params(axis="y", rotation=0)
             plt.tight_layout(); st.pyplot(fig); plt.close(fig)
         else:
-            st.info("Confusion matrix tidak tersedia.")
+            st.info("Confusion matrix is not available.")
 
     with tab3:
         cr_d = artifacts.get("classification_report", "")
@@ -964,14 +964,14 @@ elif page == PAGES[4]:
                 if report:
                     st.code(report, language="text")
                 else:
-                    st.info(f"Classification report {model_label} tidak tersedia.")
+                    st.info(f"Classification report for {model_label} is not available.")
 
 
 # ===========================================================================
 # PAGE 6 – FUZZY SYSTEM
 # ===========================================================================
 elif page == PAGES[5]:
-    st.header("🔍 Sistem Fuzzy – Inspection Priority")
+    st.header("🔍 Fuzzy System – Inspection Priority")
     if not _require_artifacts(): st.stop()
 
     fuzzy_df = artifacts.get("fuzzy_results_df", pd.DataFrame())
@@ -983,7 +983,7 @@ elif page == PAGES[5]:
         if not rebuilt_fuzzy_df.empty:
             fuzzy_df = rebuilt_fuzzy_df
     if fuzzy_df.empty:
-        st.warning("Data fuzzy tidak tersedia atau belum memiliki label hasil prediksi.")
+        st.warning("Fuzzy results are unavailable or do not include prediction labels.")
         st.stop()
 
     st.markdown(
@@ -1006,10 +1006,10 @@ elif page == PAGES[5]:
         next((c for c in fuzzy_df.columns if "priority" in c.lower()), None),
     )
     if risk_col is None or pri_col is None:
-        st.error("Kolom risk score atau priority tidak ditemukan pada hasil fuzzy.")
+        st.error("Risk score or priority columns were not found in the fuzzy results.")
         st.stop()
 
-    tab1, tab2, tab3, tab4 = st.tabs(["Tabel Hasil", "Distribusi Prioritas", "Risk Score", "Akurasi"])
+    tab1, tab2, tab3, tab4 = st.tabs(["Results Table", "Priority Distribution", "Risk Score", "Accuracy"])
 
     with tab1:
         pc_map = {
@@ -1039,7 +1039,7 @@ elif page == PAGES[5]:
         ax.pie(vc.values, labels=vc.index, autopct="%1.1f%%",
                colors=[pie_clr.get(k, "#AAA") for k in vc.index],
                startangle=140, wedgeprops={"edgecolor": "white", "linewidth": 2})
-        ax.set_title("Distribusi Inspection Priority", fontsize=14, fontweight="bold")
+        ax.set_title("Inspection Priority Distribution", fontsize=14, fontweight="bold")
         plt.tight_layout(); st.pyplot(fig); plt.close(fig)
 
     with tab3:
@@ -1053,8 +1053,8 @@ elif page == PAGES[5]:
         ax.hist(risk_vals, bins=25, color="#4682B4", edgecolor="white", alpha=0.85)
         for t, lbl, clr in zip(thresholds, labels_thr, clrs_thr):
             ax.axvline(t, color=clr, linestyle="--", linewidth=1.8, label=f"{lbl} ({t})")
-        ax.set_xlabel("Fuzzy Risk Score", fontsize=12); ax.set_ylabel("Frekuensi", fontsize=12)
-        ax.set_title("Distribusi Risk Score – Fuzzy System", fontsize=13, fontweight="bold")
+        ax.set_xlabel("Fuzzy Risk Score", fontsize=12); ax.set_ylabel("Frequency", fontsize=12)
+        ax.set_title("Risk Score Distribution – Fuzzy System", fontsize=13, fontweight="bold")
         ax.legend(fontsize=9); ax.set_facecolor("#F8FAFC")
         plt.tight_layout(); st.pyplot(fig); plt.close(fig)
 
@@ -1071,19 +1071,19 @@ elif page == PAGES[5]:
             None,
         )
         if pred_col is None or true_col is None:
-            st.info("Label prediksi dan kelas aktual tidak tersimpan pada artefak fuzzy ini.")
+            st.info("Prediction and actual-class labels are not available in these fuzzy artifacts.")
         else:
             total = len(fuzzy_df)
             if total:
                 correct = int((fuzzy_df[true_col] == fuzzy_df[pred_col]).sum())
-                st.metric("Akurasi Model D pada Data Uji", f"{correct}/{total}  ({correct/total*100:.1f}%)")
+                st.metric("Model D Test Accuracy", f"{correct}/{total} ({correct/total*100:.1f}%)")
 
 
 # ===========================================================================
 # PAGE 7 – REAL-TIME PREDICTION
 # ===========================================================================
 elif page == PAGES[6]:
-    st.header("🔮 Prediksi Real-Time")
+    st.header("🔮 Real-Time Prediction")
     if not _require_artifacts(): st.stop()
 
     scaler      = artifacts["scaler"]
@@ -1100,20 +1100,20 @@ elif page == PAGES[6]:
 
     # Model selection for real-time inference
     model_opts = ["Model D: GA + PSO + MLP (Full Hybrid)", "Model F: GA + 1D-CNN (PyTorch 1D-CNN)"] if "final_model_cnn" in artifacts else ["Model D: GA + PSO + MLP (Full Hybrid)"]
-    selected_model_name = st.selectbox("Pilih Model untuk Inferensi:", model_opts, index=0)
+    selected_model_name = st.selectbox("Select a model for inference:", model_opts, index=0)
     active_model = artifacts.get("final_model_cnn", final_model) if "1D-CNN" in selected_model_name else final_model
 
     st.markdown(
         f"""<div class="info-box">
-        Model aktif: <b>{selected_model_name}</b> &nbsp;|&nbsp;
-        Fitur digunakan: <b>{len(sel_feat)}/27 (GA selected)</b> &nbsp;|&nbsp;
-        Kelas: <b>{', '.join(cls_names)}</b>
+        Active model: <b>{selected_model_name}</b> &nbsp;|&nbsp;
+        Features used: <b>{len(sel_feat)}/27 (GA-selected)</b> &nbsp;|&nbsp;
+        Classes: <b>{', '.join(cls_names)}</b>
         </div>""",
         unsafe_allow_html=True,
     )
 
     with st.form("prediction_form"):
-        st.subheader("📋 Input Nilai 27 Fitur")
+        st.subheader("📋 Enter Values for the 27 Features")
         input_values: Dict[str, float] = {}
         chunks = [ALL_FEATURES[i:i+3] for i in range(0, len(ALL_FEATURES), 3)]
         for chunk in chunks:
@@ -1129,10 +1129,10 @@ elif page == PAGES[6]:
                         step=float(cfg["step"]),
                         key=f"inp_{feat}",
                     )
-        submitted = st.form_submit_button("🔍 Prediksi", use_container_width=True, type="primary")
+        submitted = st.form_submit_button("🔍 Predict", use_container_width=True, type="primary")
 
     if submitted:
-        with st.spinner("Memproses …"):
+        with st.spinner("Processing…"):
             x_raw = np.array([[input_values.get(f, 0.0) for f in ALL_FEATURES]], dtype=float)
             x_sc  = scaler.transform(x_raw)
             sel_idx = np.where(ga_chrom == 1)[0]
@@ -1147,19 +1147,19 @@ elif page == PAGES[6]:
             decision, risk = fuzzy_decision(pred_cls, confidence, np.clip(norm_area, 0, 1))
 
         st.markdown("---")
-        st.subheader("🎯 Hasil Prediksi")
+        st.subheader("🎯 Prediction Results")
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Jenis Cacat",  pred_cls)
+        c1.metric("Defect Class",  pred_cls)
         c2.metric("Confidence",   f"{confidence*100:.2f}%")
         c3.metric("Risk Score",   f"{risk:.4f}")
-        c4.metric("Prioritas",    decision)
+        c4.metric("Inspection Priority", decision)
 
         # Confidence bar
         fig, ax = plt.subplots(figsize=(10, 3))
         bar_colors = ["#4682B4" if i == pred_idx else "#B0C4DE" for i in range(len(cls_names))]
         ax.barh(cls_names, proba, color=bar_colors, edgecolor="white")
         ax.set_xlim(0, 1); ax.set_xlabel("Probability")
-        ax.set_title("Distribusi Probabilitas Kelas", fontweight="bold")
+        ax.set_title("Class Probability Distribution", fontweight="bold")
         for i, v in enumerate(proba):
             ax.text(min(v + 0.01, 0.95), i, f"{v:.3f}", va="center", fontsize=9)
         ax.set_facecolor("#F8FAFC")
@@ -1167,10 +1167,10 @@ elif page == PAGES[6]:
 
         # Priority badge
         pm = {
-            "Accept":  ("priority-accept",  "🟢 ACCEPT  – Produk dapat diterima"),
-            "Monitor": ("priority-monitor", "🟡 MONITOR – Perlu pemantauan lanjutan"),
-            "Rework":  ("priority-rework",  "🟠 REWORK  – Perlu pengerjaan ulang"),
-            "Reject":  ("priority-reject",  "🔴 REJECT  – Produk ditolak / tidak lolos QC"),
+            "Accept":  ("priority-accept",  "🟢 ACCEPT – The product meets acceptance criteria."),
+            "Monitor": ("priority-monitor", "🟡 MONITOR – Further monitoring is recommended."),
+            "Rework":  ("priority-rework",  "🟠 REWORK – The product requires rework."),
+            "Reject":  ("priority-reject",  "🔴 REJECT – The product fails quality control."),
         }
         css_cls, msg = pm.get(decision, ("info-box", decision))
         st.markdown(
