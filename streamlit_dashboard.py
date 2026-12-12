@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import streamlit as st
+from sklearn.metrics import classification_report
 
 import sys
 
@@ -263,6 +264,53 @@ def fuzzy_decision(pred_cls: str, conf: float, norm_area: float):
     elif risk < 0.78: decision = "Rework"
     else:             decision = "Reject"
     return decision, round(float(risk), 4)
+
+
+def build_fuzzy_test_results(artifact_data: Dict[str, Any]) -> pd.DataFrame:
+    """Rebuild labeled fuzzy rows when an older artifact only saved risk and priority."""
+    model = artifact_data.get("final_model")
+    X_test_ga = artifact_data.get("X_test_ga")
+    X_test_orig = artifact_data.get("X_test_orig")
+    y_test = artifact_data.get("y_test")
+    label_encoder = artifact_data.get("le")
+    if any(value is None for value in (model, X_test_ga, X_test_orig, y_test, label_encoder)):
+        return pd.DataFrame()
+    if not isinstance(X_test_orig, pd.DataFrame) or "LogOfAreas" not in X_test_orig:
+        return pd.DataFrame()
+    if not hasattr(model, "predict_proba"):
+        return pd.DataFrame()
+
+    try:
+        predictions = np.asarray(model.predict(X_test_ga), dtype=int)
+        probabilities = np.asarray(model.predict_proba(X_test_ga), dtype=float)
+        y_test = np.asarray(y_test, dtype=int)
+        raw_areas = X_test_orig["LogOfAreas"].to_numpy(dtype=float)
+        if (len(predictions) != len(y_test) or len(probabilities) != len(y_test)
+                or len(raw_areas) != len(y_test) or not len(y_test)):
+            return pd.DataFrame()
+
+        area_min, area_max = float(raw_areas.min()), float(raw_areas.max())
+        area_span = max(area_max - area_min, 1e-9)
+        true_classes = label_encoder.inverse_transform(y_test)
+        predicted_classes = label_encoder.inverse_transform(predictions)
+    except (ValueError, TypeError, AttributeError, IndexError):
+        return pd.DataFrame()
+
+    rows = []
+    for i, (true_class, predicted_class) in enumerate(zip(true_classes, predicted_classes)):
+        confidence = float(np.max(probabilities[i]))
+        normalized_area = float((raw_areas[i] - area_min) / area_span)
+        priority, risk = fuzzy_decision(predicted_class, confidence, normalized_area)
+        rows.append({
+            "Sample_ID": i + 1,
+            "True_Class": true_class,
+            "Predicted_Defect": predicted_class,
+            "Confidence": confidence,
+            "LogOfAreas_Norm": normalized_area,
+            "Fuzzy_Risk_Score": risk,
+            "Inspection_Priority": priority,
+        })
+    return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------------------
@@ -692,10 +740,11 @@ elif page == PAGES[2]:
             for d in ga_all:
                 crv = d.get("curve", [])
                 r   = d.get("run", 1)
+                fitness = d.get("fitness", d.get("best_fitness", 0.0))
                 axes[0].plot(range(1, len(crv)+1), crv,
-                             label=f"Run {r} (F1={d.get('best_fitness',0):.4f})",
+                             label=f"Run {r} (fitness={fitness:.4f})",
                              color=palette[(r-1) % 3], linewidth=2, marker="o", markersize=4)
-        axes[0].set_xlabel("Generasi"); axes[0].set_ylabel("Best F1-Macro Fitness")
+        axes[0].set_xlabel("Generasi"); axes[0].set_ylabel("Best fitness (F1-Macro − penalty)")
         axes[0].set_title("GA Convergence – 3 Independent Runs", fontweight="bold")
         axes[0].legend(); axes[0].grid(True, linestyle="--", alpha=0.5)
         axes[0].set_facecolor("#F8FAFC")
@@ -733,15 +782,21 @@ elif page == PAGES[2]:
 
     with tab3:
         if ga_all:
-            stats = [{"Run": d["run"],
-                      "Best F1": round(d.get("best_fitness", 0), 4),
-                      "Jumlah Fitur": d.get("n_features", "—")}
-                     for d in ga_all]
+            f1_values = [
+                float(d.get("f1_macro", d.get("best_fitness", d.get("fitness", 0.0))))
+                for d in ga_all
+            ]
+            stats = [{
+                "Run": d.get("run", i + 1),
+                "Best F1-Macro": round(f1_values[i], 4),
+                "Fitness": round(float(d.get("fitness", d.get("best_fitness", 0.0))), 4),
+                "Jumlah Fitur": d.get("n_features", "—"),
+            } for i, d in enumerate(ga_all)]
             st.dataframe(pd.DataFrame(stats), use_container_width=True)
-            fits = [d.get("best_fitness", 0) for d in ga_all]
             col_m, col_s = st.columns(2)
-            col_m.metric("Mean Best Fitness", f"{np.mean(fits):.4f}")
-            col_s.metric("Std  Best Fitness", f"{np.std(fits):.4f}")
+            col_m.metric("Mean Best F1-Macro", f"{np.mean(f1_values):.4f}")
+            col_s.metric("Std Best F1-Macro", f"{np.std(f1_values):.4f}")
+            st.caption("F1-Macro is the unpenalized score; fitness subtracts the feature-count penalty.")
 
 
 # ===========================================================================
@@ -758,7 +813,7 @@ elif page == PAGES[3]:
     c1.metric("Hidden Layer 1 (h1)", pso_params.get("h1", "—"))
     c2.metric("Hidden Layer 2 (h2)", pso_params.get("h2", "—"))
     c3.metric("Learning Rate",       f"{pso_params.get('lr', 0):.5f}")
-    c4.metric("Alpha (L2)",          f"{pso_params.get('alpha', 0):.5f}" if "alpha" in pso_params else "—")
+    c4.metric("Best CV F1-Macro",     f"{artifacts.get('pso_best_fitness', 0):.4f}")
 
     tab1, tab2 = st.tabs(["Convergence Curve", "Parameter Comparison"])
 
@@ -778,24 +833,25 @@ elif page == PAGES[3]:
 
     with tab2:
         compare = pd.DataFrame({
-            "Parameter":   ["h1 (Hidden Layer 1)", "h2 (Hidden Layer 2)", "Learning Rate", "Alpha (L2)"],
-            "Default MLP": [100, "—", 0.001, 0.0001],
+            "Parameter":   ["h1 (Hidden Layer 1)", "h2 (Hidden Layer 2)", "Learning Rate", "Alpha (L2, fixed)"],
+            "Baseline MLP": [64, 32, 0.001, 0.0001],
             "PSO Optimal": [
                 pso_params.get("h1", "—"),
                 pso_params.get("h2", "—"),
                 f"{pso_params.get('lr', 0):.5f}",
-                f"{pso_params.get('alpha', 0):.5f}" if "alpha" in pso_params else "—",
+                "0.0001 (not tuned)",
             ],
         })
         st.table(compare)
         st.markdown(
             """
             <div class="info-box">
-            <b>Ruang Pencarian PSO (4-D):</b><br>
-            &bull; <b>h1</b>: neuron hidden layer 1 → [32, 160]<br>
-            &bull; <b>h2</b>: neuron hidden layer 2 → [16, 128]<br>
+            <b>Ruang Pencarian PSO (3-D):</b><br>
+            &bull; <b>h1</b>: neuron hidden layer 1 → [32, 128]<br>
+            &bull; <b>h2</b>: neuron hidden layer 2 → [16, 96]<br>
             &bull; <b>lr</b>: learning rate → [0.0005, 0.01]<br>
-            &bull; <b>α</b>: L2 regularisasi → [0.0001, 0.01]
+            <br><b>Alpha (L2)</b> adalah regularisasi pada MLP. Nilainya tetap di default 0.0001 pada eksperimen ini;
+            PSO hanya mencari h1, h2, dan learning rate.
             </div>
             """,
             unsafe_allow_html=True,
@@ -878,14 +934,40 @@ elif page == PAGES[4]:
     with tab3:
         cr_d = artifacts.get("classification_report", "")
         cr_f = artifacts.get("classification_report_cnn", "")
-        if cr_f:
-            sub1, sub2 = st.tabs(["Model D (GA + PSO + MLP)", "Model F (GA + 1D-CNN)"])
-            with sub1:
-                st.code(cr_d, language="text")
-            with sub2:
-                st.code(cr_f, language="text")
-        elif cr_d:
-            st.code(cr_d, language="text")
+        model_b = artifacts.get("all_models", {}).get("Model B: GA + MLP")
+        X_test_ga = artifacts.get("X_test_ga")
+        y_test = artifacts.get("y_test")
+        cr_b = ""
+        if model_b is not None and X_test_ga is not None and y_test is not None:
+            try:
+                pred_b = model_b.predict(X_test_ga)
+                cr_b = classification_report(
+                    y_test,
+                    pred_b,
+                    labels=np.arange(len(cls_names)),
+                    target_names=list(cls_names),
+                    zero_division=0,
+                    digits=2,
+                )
+            except (ValueError, TypeError, AttributeError):
+                cr_b = ""
+
+        report_tabs = st.tabs([
+            "Model B (GA + MLP)",
+            "Model D (GA + PSO + MLP)",
+            "Model F (GA + 1D-CNN)",
+        ])
+        reports = [cr_b, cr_d, cr_f]
+        for report_tab, report, model_label in zip(
+            report_tabs,
+            reports,
+            ["Model B", "Model D", "Model F"],
+        ):
+            with report_tab:
+                if report:
+                    st.code(report, language="text")
+                else:
+                    st.info(f"Classification report {model_label} tidak tersedia.")
 
 
 # ===========================================================================
@@ -896,8 +978,16 @@ elif page == PAGES[5]:
     if not _require_artifacts(): st.stop()
 
     fuzzy_df = artifacts.get("fuzzy_results_df", pd.DataFrame())
+    if not isinstance(fuzzy_df, pd.DataFrame):
+        fuzzy_df = pd.DataFrame(fuzzy_df)
+    required_fuzzy_columns = {"True_Class", "Predicted_Defect", "Fuzzy_Risk_Score", "Inspection_Priority"}
+    if not required_fuzzy_columns.issubset(fuzzy_df.columns):
+        rebuilt_fuzzy_df = build_fuzzy_test_results(artifacts)
+        if not rebuilt_fuzzy_df.empty:
+            fuzzy_df = rebuilt_fuzzy_df
     if fuzzy_df.empty:
-        st.warning("Data fuzzy tidak tersedia."); st.stop()
+        st.warning("Data fuzzy tidak tersedia atau belum memiliki label hasil prediksi.")
+        st.stop()
 
     st.markdown(
         "<b>Legenda:</b> "
@@ -910,10 +1000,17 @@ elif page == PAGES[5]:
     st.markdown("")
 
     # Determine risk and priority columns
-    risk_col = "Fuzzy_Risk_Score" if "Fuzzy_Risk_Score" in fuzzy_df.columns else \
-               [c for c in fuzzy_df.columns if "risk" in c.lower()][0]
-    pri_col  = "Inspection_Priority" if "Inspection_Priority" in fuzzy_df.columns else \
-               [c for c in fuzzy_df.columns if "priority" in c.lower()][0]
+    risk_col = next(
+        (c for c in ("Fuzzy_Risk_Score", "Risk_Score") if c in fuzzy_df.columns),
+        next((c for c in fuzzy_df.columns if "risk" in c.lower()), None),
+    )
+    pri_col = next(
+        (c for c in ("Inspection_Priority", "Priority") if c in fuzzy_df.columns),
+        next((c for c in fuzzy_df.columns if "priority" in c.lower()), None),
+    )
+    if risk_col is None or pri_col is None:
+        st.error("Kolom risk score atau priority tidak ditemukan pada hasil fuzzy.")
+        st.stop()
 
     tab1, tab2, tab3, tab4 = st.tabs(["Tabel Hasil", "Distribusi Prioritas", "Risk Score", "Akurasi"])
 
@@ -971,13 +1068,18 @@ elif page == PAGES[5]:
         c4.metric("Max",   f"{risk_vals.max():.4f}")
 
     with tab4:
-        pred_col = "Predicted_Defect" if "Predicted_Defect" in fuzzy_df.columns else \
-                   [c for c in fuzzy_df.columns if "predict" in c.lower()][0]
-        true_col = "True_Class" if "True_Class" in fuzzy_df.columns else \
-                   [c for c in fuzzy_df.columns if "true" in c.lower() or "actual" in c.lower()][0]
-        correct = (fuzzy_df[true_col] == fuzzy_df[pred_col]).sum()
-        total   = len(fuzzy_df)
-        st.metric("Akurasi Prediksi (Fuzzy Subset)", f"{correct}/{total}  ({correct/total*100:.1f}%)")
+        pred_col = next((c for c in fuzzy_df.columns if "predict" in c.lower()), None)
+        true_col = next(
+            (c for c in fuzzy_df.columns if "true" in c.lower() or "actual" in c.lower()),
+            None,
+        )
+        if pred_col is None or true_col is None:
+            st.info("Label prediksi dan kelas aktual tidak tersimpan pada artefak fuzzy ini.")
+        else:
+            total = len(fuzzy_df)
+            if total:
+                correct = int((fuzzy_df[true_col] == fuzzy_df[pred_col]).sum())
+                st.metric("Akurasi Model D pada Data Uji", f"{correct}/{total}  ({correct/total*100:.1f}%)")
 
 
 # ===========================================================================
